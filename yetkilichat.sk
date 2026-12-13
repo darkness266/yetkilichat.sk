@@ -1,0 +1,376 @@
+###############################################################
+# DarkGuard StaffChat
+# Bölüm 1 - Ana Sistem
+###############################################################
+
+options:
+    sc-prefix: &8[&4STAFF&8] &7
+    sc-name: &cYetkili Sohbet
+    sc-permission: darkguard.staffchat
+    sc-admin: darkguard.staffchat.admin
+
+###############################################################
+# Variables
+###############################################################
+
+# {staffchat.enabled::UUID}
+# {staffchat.logs::*}
+# {staffchat.disabled}
+# {staffchat.spy::UUID}
+
+###############################################################
+# /yetkilisohbet
+###############################################################
+
+command /yetkilisohbet:
+
+    aliases: /sc, /staffchat
+
+    permission: {@sc-permission}
+
+    permission message: &cBu komutu kullanamazsın.
+
+    trigger:
+
+        if {staffchat.disabled} is true:
+
+            send ""
+            send "&8&m-----------------------------------------"
+            send "&4Yetkili Sohbet"
+            send "&cBu sistem yönetim tarafından kapatıldı."
+            send "&8&m-----------------------------------------"
+            send ""
+
+            stop
+
+        if {staffchat.enabled::%uuid of player%} is true:
+
+            delete {staffchat.enabled::%uuid of player%}
+
+            add "&c[KAPATTI] &f%player% &8- &7%now%" to {staffchat.logs::*}
+
+            send ""
+            send "&8&m-----------------------------------------"
+            send "&4Yetkili Sohbet"
+            send "&7Durum: &cKapalı"
+            send "&7Normal sohbete geri döndün."
+            send "&8&m-----------------------------------------"
+            send ""
+
+            stop
+
+        set {staffchat.enabled::%uuid of player%} to true
+
+        add "&a[AÇTI] &f%player% &8- &7%now%" to {staffchat.logs::*}
+
+        send ""
+        send "&8&m-----------------------------------------"
+        send "&4Yetkili Sohbet"
+        send "&7Durum: &aAktif"
+        send "&7Artık yazacağın tüm mesajlar"
+        send "&csadece yetkililere &7gidecek."
+        send "&8&m-----------------------------------------"
+        send ""
+
+###############################################################
+# Çıkış Yapınca
+###############################################################
+
+on quit:
+
+    delete {staffchat.enabled::%uuid of player%}
+###############################################################
+# DarkGuard StaffChat
+# Bölüm 2 - Staff Sohbet Sistemi
+###############################################################
+
+on chat:
+
+    # Staff Chat açık değilse normal chat devam etsin
+    if {staffchat.enabled::%uuid of player%} is not true:
+        stop
+
+    # Normal sohbeti iptal et
+    cancel event
+
+    # Boş mesaj gönderemesin
+    if message is "":
+        send "&cBoş mesaj gönderemezsin."
+        stop
+
+    # Log
+    add "&8[%now%] &c%player% &8» &f%message%" to {staffchat.logs::*}
+
+    # Spy açık olan yöneticiler
+    loop all players:
+
+        if {staffchat.spy::%uuid of loop-player%} is true:
+
+            send "&8[&5SPY&8] &c%player% &8» &f%message%" to loop-player
+
+    # Staff Chat mesajı
+    loop all players:
+
+        if loop-player has permission "{@sc-permission}":
+
+            send "&8&m--------------------------------------------------" to loop-player
+            send "&8[&4STAFF&8] &c%player%" to loop-player
+            send "&7%message%" to loop-player
+            send "&8&m--------------------------------------------------" to loop-player
+
+    stop
+###############################################################
+# DarkGuard StaffChat
+# Bölüm 3 - Yönetici Komutları
+###############################################################
+
+command /staffchatspy:
+
+    permission: {@sc-admin}
+    permission message: &cBu komutu kullanamazsın.
+
+    trigger:
+
+        if {staffchat.spy::%uuid of player%} is true:
+
+            delete {staffchat.spy::%uuid of player%}
+
+            send "&cStaffChat Spy kapatıldı."
+
+            add "&c[SPY KAPATTI] &f%player% &8- &7%now%" to {staffchat.logs::*}
+
+        else:
+
+            set {staffchat.spy::%uuid of player%} to true
+
+            send "&aStaffChat Spy açıldı."
+
+            add "&a[SPY AÇTI] &f%player% &8- &7%now%" to {staffchat.logs::*}
+
+
+
+###############################################################
+# StaffChat Durdur / Aç
+###############################################################
+
+command /staffchatdurdur:
+
+    permission: {@sc-admin}
+    permission message: &cBu komutu kullanamazsın.
+
+    trigger:
+
+        if {staffchat.disabled} is true:
+
+            delete {staffchat.disabled}
+
+            broadcast "&8[&4StaffChat&8] &aYetkili sohbet tekrar aktif edildi."
+
+            add "&a[SİSTEM AÇILDI] &f%player% &8- &7%now%" to {staffchat.logs::*}
+
+        else:
+
+            set {staffchat.disabled} to true
+
+            broadcast "&8[&4StaffChat&8] &cYetkili sohbet yönetim tarafından durduruldu."
+
+            add "&c[SİSTEM DURDURULDU] &f%player% &8- &7%now%" to {staffchat.logs::*}
+
+
+
+###############################################################
+# StaffChat Durumu
+###############################################################
+
+command /staffchatdurum:
+
+    permission: {@sc-admin}
+
+    trigger:
+
+        send "&8&m-----------------------------------------"
+        send "&4StaffChat Durumu"
+
+        if {staffchat.disabled} is true:
+            send "&7Sistem: &cKapalı"
+        else:
+            send "&7Sistem: &aAktif"
+
+        send "&7Aktif Yetkili Sohbeti:"
+
+        loop all players:
+
+            if {staffchat.enabled::%uuid of loop-player%} is true:
+
+                send "&a- %loop-player%"
+
+        send "&8&m-----------------------------------------"
+###############################################################
+# DarkGuard StaffChat
+# Bölüm 4 - Log Sistemi
+###############################################################
+
+command /staffchatlogs:
+
+    permission: {@sc-admin}
+    permission message: &cBu komutu kullanamazsın.
+
+    trigger:
+
+        send "&8&m------------------------------------------------"
+        send "&4               STAFF CHAT LOG"
+        send "&8&m------------------------------------------------"
+
+        if size of {staffchat.logs::*} <= 0:
+            send "&cHiç kayıt bulunamadı."
+            stop
+
+        loop {staffchat.logs::*}:
+            send "%loop-value%"
+
+        send "&8&m------------------------------------------------"
+
+
+
+###############################################################
+# Logları Temizle
+###############################################################
+
+command /staffchatclearlogs:
+
+    permission: {@sc-admin}
+    permission message: &cBu komutu kullanamazsın.
+
+    trigger:
+
+        clear {staffchat.logs::*}
+
+        send "&aTüm StaffChat logları temizlendi."
+
+        add "&c[LOG TEMİZLENDİ] &f%player% &8- &7%now%" to {staffchat.logs::*}
+
+
+
+###############################################################
+# Giriş / Çıkış Logları
+###############################################################
+
+on join:
+
+    if player has permission "{@sc-permission}":
+
+        add "&a[GİRİŞ] &f%player% &8- &7%now%" to {staffchat.logs::*}
+
+
+on quit:
+
+    if player has permission "{@sc-permission}":
+
+        add "&c[ÇIKIŞ] &f%player% &8- &7%now%" to {staffchat.logs::*}
+
+
+
+###############################################################
+# Log Sınırı
+###############################################################
+
+every 5 minutes:
+
+    while size of {staffchat.logs::*} > 500:
+
+        remove {staffchat.logs::1}
+###############################################################
+# DarkGuard StaffChat
+# Bölüm 5 - Profesyonel Sistem
+###############################################################
+
+###############################################################
+# Mesaj Cooldown
+###############################################################
+
+on chat:
+
+    if {staffchat.enabled::%uuid of player%} is true:
+
+        if {staffchat.cooldown::%uuid of player%} is set:
+
+            if difference between now and {staffchat.cooldown::%uuid of player%} < 1 second:
+
+                cancel event
+                send "&cÇok hızlı mesaj gönderiyorsun."
+                stop
+
+        set {staffchat.cooldown::%uuid of player%} to now
+
+
+
+###############################################################
+# Cooldown Temizleme
+###############################################################
+
+every 10 minutes:
+
+    clear {staffchat.cooldown::*}
+
+
+
+###############################################################
+# StaffChat Reload
+###############################################################
+
+command /staffchatreload:
+
+    permission: {@sc-admin}
+
+    trigger:
+
+        clear {staffchat.cooldown::*}
+
+        send "&aStaffChat sistemi yenilendi."
+
+        add "&e[RELOAD] &f%player% &8- &7%now%" to {staffchat.logs::*}
+
+
+
+###############################################################
+# StaffChat Bilgi
+###############################################################
+
+command /staffchatinfo:
+
+    permission: {@sc-admin}
+
+    trigger:
+
+        send "&8&m------------------------------------------------"
+        send "&4DarkGuard StaffChat"
+        send "&7Versiyon: &c1.0"
+        send "&7Aktif Yetkili: &a%size of all players%"
+        send "&7Log Sayısı: &e%size of {staffchat.logs::*}%"
+
+        if {staffchat.disabled} is true:
+            send "&7Durum: &cKapalı"
+        else:
+            send "&7Durum: &aAktif"
+
+        send "&8&m------------------------------------------------"
+
+
+
+###############################################################
+# StaffChat RAM Temizliği
+###############################################################
+
+every 3 hours:
+
+    clear {staffchat.cooldown::*}
+
+
+
+###############################################################
+# Sunucu Kapanırken
+###############################################################
+
+on server save:
+
+    add "&6[SUNUCU KAYDEDİLDİ] &7%now%" to {staffchat.logs::*}
